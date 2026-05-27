@@ -2,7 +2,9 @@
 
 本仓库当前提交的是一个用于 Kaggle CIFAR-10 图像分类竞赛的 PyTorch 训练与预测脚本。脚本会读取 CIFAR-10 竞赛数据，整理训练集与验证集，训练双分支 ResNet34 + Transformer 融合模型，并生成可提交到 Kaggle 的预测文件。
 
-> 说明：仓库名为 `kaggle-house-price-forecast`，但当前提交内容是 CIFAR-10 图像分类相关代码与预测结果。
+> 说明：准确率0.91120，排名17左右
+> <img width="1932" height="553" alt="image" src="https://github.com/user-attachments/assets/eed43712-5e84-44d9-9f4e-8532445cd9ea" />
+
 
 ## 文件说明
 
