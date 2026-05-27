@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+
+.cache/
+.kaggle/
+
+data/
+01_Data/
+
+*.pth
+*.pt
+*.ckpt
