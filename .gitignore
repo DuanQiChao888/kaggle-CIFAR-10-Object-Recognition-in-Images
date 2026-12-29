@@ -10,3 +10,15 @@ data/
 *.pth
 *.pt
 *.ckpt
+
+.venv/
+runs/
+outputs/
+*.tmp
+*.7z
+*.tar.gz
+/cifar-10/
+/test/
+/train/
+/trainLabels.csv
+/sampleSubmission.csv

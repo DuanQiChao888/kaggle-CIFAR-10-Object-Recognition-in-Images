@@ -1,101 +1,75 @@
-# Kaggle CIFAR-10 图像分类预测
+# CIFAR-10 · 单卡训练与 Kaggle 图像分类
 
-本仓库当前提交的是一个用于 Kaggle CIFAR-10 图像分类竞赛的 PyTorch 训练与预测脚本。脚本会读取 CIFAR-10 竞赛数据，整理训练集与验证集，训练双分支 ResNet34 + Transformer 融合模型，并生成可提交到 Kaggle 的预测文件。
+在 [Kaggle CIFAR-10](https://www.kaggle.com/competitions/cifar-10) 的十类图像上训练分类器。默认的 [CompactNet](fast_model.py) 有 **326.5 万个参数**，单张显卡即可训练。仓库也保留了原来的双分支 ResNet34 + Transformer 和历史提交。
 
-> 说明：准确率0.91120，排名17左右
-> <img width="1932" height="553" alt="image" src="https://github.com/user-attachments/assets/eed43712-5e84-44d9-9f4e-8532445cd9ea" />
+**两组模型在分层验证集上预测正确 4,732 / 5,000 张，准确率为 94.64%。** [下载本次预测](submissions/cifar10_ensemble.csv) 包含 300,000 条 `id,label`，由两个使用全部训练数据重新拟合的模型生成。本次没有向 Kaggle 提交，暂无新版榜单成绩。
 
+![单卡训练曲线和验证集混淆矩阵](reports/validation.png)
 
-## 文件说明
+## 训练和预测带来了多少变化
 
-- `cifar10_pred.py`：主脚本，包含数据检查、数据整理、模型定义、训练、验证、预测和提交文件生成流程。
-- `cifar10_submission.csv`：已经生成的 Kaggle 提交文件，格式为 `id,label`。
-- `.gitignore`：忽略本地数据集、Kaggle 凭据、缓存目录和模型权重文件，避免把大文件或敏感信息提交到 GitHub。
+训练集每个类别随机留出 500 张，其余共 45,000 张参与训练。划分种子固定为 2026，训练种子独立设置。所有模型训练 40 轮，每一行都使用按水平翻转验证准确率选出的同一组权重进行三种推理。表中数字是验证集准确率。
 
-## 模型结构
+| 训练配置 | 最佳轮次 | 原图 | 原图与翻转 | 再加平移 |
+| --- | ---: | ---: | ---: | ---: |
+| 基础训练，种子 42 | 39 | 92.72% | 93.34% | 93.48% |
+| 增强训练，种子 42 | 38 | 93.34% | 94.16% | 94.20% |
+| 增强训练，种子 73 | 38 | 93.32% | 94.12% | 94.10% |
+| 两组增强模型平均 | 38 / 38 | 94.26% | 94.48% | **94.64%** |
 
-脚本中的模型为 `DualEyeTransformerNet`，主要结构如下：
+- 基础训练和增强训练共用相同网络、批大小 512、随机裁剪、水平翻转及 AdamW 优化器。初始预热后，学习率从 0.003 按余弦衰减。入口卷积的白化滤波器由训练部分的 1,024 张图估计。
+- 增强训练加入随机遮挡、0.15 标签平滑及参数指数移动平均。固定种子 42 且使用相同翻转推理时，准确率提高 **0.82 个百分点**，多识别出 41 张。
+- 融合时对分类分数取平均。`--tta shift` 对原图及上下左右各平移 1 个像素的版本分别做翻转。原图组权重 1/2，四个平移组各占 1/8。相较双模型翻转，多识别出 8 张，前向计算量约为 5 倍。
+- 268 个误判中，37 张猫被判为狗，34 张狗被判为猫。查看[完整混淆矩阵](reports/validation.json)或[逐轮记录](reports/history.csv)。图中的曲线从第 5 轮开始，矩阵每行是真实类别，每列是预测类别。
 
-- 左右两个 `CifarResNet34Eye` 分支分别提取图像特征。
-- 将左眼、右眼和融合特征投影为 token。
-- 使用多头注意力生成抽象 token。
-- 使用 Transformer Encoder 进行特征融合。
-- 最后通过分类器输出 10 个 CIFAR-10 类别的预测结果。
+选轮次和比较推理方式使用了同一份验证集。分数只用于比较本仓库配置，无法据此推算 Kaggle 排名。原双分支模型使用不同的划分，没有参与本表对照。
 
-## 环境依赖
+## 复现验证
 
-建议使用 Python 3.10 或更新版本，并安装以下依赖：
+实测环境为 Python 3.10、PyTorch 2.11.0、Torchvision 0.26.0、CUDA 12.6 和一张 RTX 3090，使用 BF16 混合精度。默认将训练图像放入显存。全量训练时 PyTorch 分配显存峰值约 1.72 GiB，显卡驱动和其他进程另计。无 CUDA 时自动使用 CPU，也可指定 `--device cpu`。不同环境的结果可能略有差异。
 
-```bash
-pip install torch torchvision pandas d2l kagglehub
-```
-
-如果需要脚本自动下载 Kaggle CIFAR-10 竞赛数据，还需要：
-
-- 已配置 Kaggle API token：`.kaggle/kaggle.json`
-- 系统可用 `7z` 命令，用于解压 `train.7z` 和 `test.7z`
-
-当前脚本默认要求至少 8 张 CUDA GPU。如果运行环境 GPU 数量不足，需要先修改 `cifar10_pred.py` 中的 `get_devices(max_gpus=8, required_gpus=8)` 配置。
-
-## 数据准备
-
-脚本会按以下顺序寻找完整的 Kaggle CIFAR-10 数据集：
-
-1. 环境变量 `CIFAR10_DATA_DIR` 指向的目录
-2. `../data/cifar-10`
-3. `./data/cifar-10`
-4. `./01_Data/03_Kaggle_CIFAR10`
-5. `./cifar-10`
-
-数据目录需要满足以下结构：
-
-```text
-cifar-10/
-  trainLabels.csv
-  train/
-    1.png
-    2.png
-    ...
-  test/
-    1.png
-    2.png
-    ...
-```
-
-如果本地没有数据，但仓库根目录下存在 `.kaggle/kaggle.json`，脚本会尝试使用 `kagglehub` 自动下载并解压 Kaggle CIFAR-10 竞赛数据。
-
-## 运行方式
-
-完整训练、验证并生成提交文件：
+在仓库根目录安装与设备匹配的 PyTorch 和 Torchvision，然后安装其余依赖。单元测试使用合成小样本，无需下载竞赛数据。
 
 ```bash
-python cifar10_pred.py
+python -m pip install -r requirements.txt
+python -m unittest -v
 ```
 
-可通过环境变量调整训练轮数和验证策略：
+训练数据有两种读取方式，任选一种。复现实测使用第一种。
+
+1. 从 [CIFAR-10 官网](https://www.cs.toronto.edu/`kriz/cifar.html) 下载 binary version。将五个 `data_batch_*.bin` 放入 `data/cifar-10-batches-bin/`。训练和验证只读取这五个训练批次。5 万个标签已与 Kaggle 的 `trainLabels.csv` 逐行核对。
+2. 从 [Kaggle 数据页](https://www.kaggle.com/competitions/cifar-10/data) 获取训练 PNG 和标签。解压为 `data/train/1.png` 至 `data/train/50000.png`，标签放在 `data/trainLabels.csv`。两个格式同时存在时优先使用二进制批次。
 
 ```bash
-NUM_EPOCHS=80 EARLY_STOPPING_PATIENCE=15 RUN_VALIDATION=1 python cifar10_pred.py
+python train.py --data data --out runs/plain42 --recipe plain --seed 42
+python train.py --data data --out runs/enhanced42 --seed 42
+python train.py --data data --out runs/enhanced73 --seed 73
+python predict.py --data data --validate --tta shift --checkpoints runs/enhanced42/best.pt runs/enhanced73/best.pt
 ```
 
-如果本地已经有训练好的 `cifar10_train_valid_model.pth`，可以只加载模型并预测：
+每次训练需使用新的输出目录。`config.json` 保存训练配置和数据指纹，`history.jsonl` 记录各轮损失与指标。`--validate` 会检查数据内容、顺序及划分种子，并拒绝已用全量数据训练的权重。可改为 `--tta none` 或 `--tta flip`。如需从已发布的报告重绘图表，安装 Matplotlib 后执行 `python plot_results.py`。
+
+## 用 50,000 张图重训并导出
+
+将 Kaggle 的 `test.7z` 解压为 `data/test/1.png` 至 `data/test/300000.png`。可在 `data/` 放入 `sampleSubmission.csv` 以校验提交顺序。
 
 ```bash
-PREDICT_ONLY=1 python cifar10_pred.py
+python train.py --data data --out runs/full42 --seed 42 --full
+python train.py --data data --out runs/full73 --seed 73 --full
+python predict.py --data data --output runs/cifar10_ensemble.csv --tta shift --checkpoints runs/full42/final.pt runs/full73/final.pt
 ```
 
-## 输出文件
+两个模型各从头训练 40 轮，保存最后一轮的平均权重。预测按数字 ID 读取，核对图像数量、尺寸、类别映射和行数。只有全部通过后才生成目标 CSV。原始图像和模型权重不随 Git 仓库分发。
 
-脚本运行后会生成：
+## 原双分支模型与历史成绩
 
-- `cifar10_best_valid_model.pth`：验证集效果最好的模型权重。
-- `cifar10_train_valid_model.pth`：使用训练集和验证集合并训练后的最终模型权重。
-- `cifar10_submission.csv`：Kaggle 提交文件。
+[cifar10_pred.py](cifar10_pred.py) 保留两个 ResNet34 分支和 Transformer 融合层，共 44,996,490 个参数。脚本默认使用单卡，支持 `--gpus 0` 切换为 CPU 和 `--gpus N` 指定卡数。训练需要 Kaggle 的 PNG 目录，使用旧权重预测只需要 `test/`。输出写入 `runs/dual/`。如需自动下载，可另装 kagglehub 和 7z 并显式使用 `--download`。
 
-其中 `.pth` 模型文件通常超过 GitHub 普通仓库的单文件大小限制，因此本仓库没有提交模型权重。如果需要保存模型权重到 GitHub，建议额外配置 Git LFS。
+```bash
+python cifar10_pred.py --data data
+python cifar10_pred.py --data data --predict-only --checkpoint cifar10_train_valid_model.pth
+```
 
-## 注意事项
+原仓库记录的 Kaggle 准确率为 **0.91120**，当时排名约第 17 名。[原提交文件](cifar10_submission.csv) 和历史截图保留如下。
 
-- 不要提交 `.kaggle/kaggle.json`，其中包含 Kaggle API 凭据。
-- 不要直接提交完整 CIFAR-10 数据集，数据文件较大且可以通过 Kaggle 重新获取。
-- `cifar10_submission.csv` 已包含当前脚本生成的预测结果，可以直接用于 Kaggle 提交。
+![原双分支模型的历史 Kaggle 截图](https://github.com/user-attachments/assets/eed43712-5e84-44d9-9f4e-8532445cd9ea)

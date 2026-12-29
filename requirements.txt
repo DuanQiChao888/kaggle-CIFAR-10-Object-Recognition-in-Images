@@ -1,0 +1,5 @@
+# Python 3.10. Install a torch/torchvision pair for your CPU or CUDA first.
+torch>=2.6,<3
+torchvision>=0.21,<1
+numpy>=1.23.5,<3
+Pillow>=9.2
