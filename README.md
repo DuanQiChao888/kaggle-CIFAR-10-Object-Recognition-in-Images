@@ -2,7 +2,16 @@
 
 在 [Kaggle CIFAR-10](https://www.kaggle.com/competitions/cifar-10) 的十类图像上训练分类器。默认的 [CompactNet](fast_model.py) 有 **326.5 万个参数**，单张显卡即可训练。仓库也保留了原来的双分支 ResNet34 + Transformer 和历史提交。
 
-**两组模型在分层验证集上预测正确 4,732 / 5,000 张，准确率为 94.64%。** [下载本次预测](submissions/cifar10_ensemble.csv) 包含 300,000 条 `id,label`，由两个使用全部训练数据重新拟合的模型生成。本次没有向 Kaggle 提交，暂无新版榜单成绩。
+**Kaggle 赛后提交准确率为 95.17%**，比旧模型的 91.12% 提高了 **4.05 个百分点**。Public Score 和 Private Score 均为 `0.95170`。
+
+| 评估方式 | 结果 | 数据与模型 |
+| --- | ---: | --- |
+| Kaggle 赛后评分 | **95.17%** | 使用全量 50,000 张训练图重新训练两个模型，生成 [300,000 条预测](submissions/cifar10_ensemble.csv) |
+| 本地分层验证 | **94.64%** | 每个模型使用 45,000 张训练图，融合后正确分类 4,732 / 5,000 张 |
+
+比赛已于 2014 年结束，赛后提交不计入正式排名。[最终榜单](https://www.kaggle.com/competitions/cifar-10/leaderboard)的 231 支队伍中，只有一支队伍的得分高于本次成绩。第一名和第二名分别为 95.53% 和 94.74%。
+
+[评分记录](reports/kaggle.json) 包含提交编号 `60674075`、历史榜单对照分数和文件校验值。
 
 ![单卡训练曲线和验证集混淆矩阵](reports/validation.png)
 
@@ -70,6 +79,6 @@ python cifar10_pred.py --data data
 python cifar10_pred.py --data data --predict-only --checkpoint cifar10_train_valid_model.pth
 ```
 
-原仓库记录的 Kaggle 准确率为 **0.91120**，当时排名约第 17 名。[原提交文件](cifar10_submission.csv) 和历史截图保留如下。
+旧版双分支模型的 Kaggle 最佳准确率为 **91.12%**，同样来自赛后提交。以下保留[原提交文件](cifar10_submission.csv)和历史截图。
 
 ![原双分支模型的历史 Kaggle 截图](https://github.com/user-attachments/assets/eed43712-5e84-44d9-9f4e-8532445cd9ea)
