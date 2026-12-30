@@ -1,0 +1,2 @@
+# Preserve the exact bytes of the submission recorded in reports/kaggle.json.
+submissions/cifar10_ensemble.csv -text
