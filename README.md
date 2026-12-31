@@ -1,45 +1,29 @@
-![CIFAR-10 十类图像分类，赛后准确率 95.17%，本地验证准确率 94.64%](docs/cover.svg)
+<picture><img src="docs/cover.svg" width="100%" alt="CIFAR-10 图像分类"></picture>
 
-# CIFAR-10 图像分类
+<p align="center">
+  <a href="https://www.kaggle.com/competitions/cifar-10"><picture><img src="docs/compass.svg" alt="" width="24" align="absmiddle"></picture> <strong>比赛</strong></a> &#160; &#160; <a href="TRAINING.md"><picture><img src="docs/book.svg" alt="" width="24" align="absmiddle"></picture> <strong>训练指南</strong></a> &#160; &#160; <a href="submissions/cifar10_ensemble.csv"><picture><img src="docs/chest.svg" alt="" width="24" align="absmiddle"></picture> <strong>预测文件</strong></a>
+</p>
 
-[预测文件](submissions/cifar10_ensemble.csv) · [评分记录](reports/kaggle.json) · [训练指南](TRAINING.md) · [验证报告](reports/validation.json) · [比赛](https://www.kaggle.com/competitions/cifar-10)
+**CIFAR-10 图像分类**　单卡训练两组 CompactNet，融合原图、翻转和平移后的分类分数。
 
-两个不同随机种子的 [CompactNet](fast_model.py) 各有 **326.5 万个参数**。每个模型用一张显卡训练 40 轮，推理时融合原图、翻转和平移后的分类分数。赛后准确率达到 **95.17%**，比原双分支模型提高 **4.05 个百分点**。
+<a href="reports/kaggle.json" title="查看 Kaggle 评分记录"><picture><img src="docs/achievements.svg" width="100%" alt="赛后准确率 95.17%，本地验证准确率 94.64%"></picture></a>
 
-| 评估 | 准确率 | 模型权重 |
-| --- | ---: | --- |
-| 赛后 | **95.17%** | 双模型 `final.pt` |
-| 验证 | **94.64%** | 双模型 `best.pt` |
-| [旧版](TRAINING.md#原双分支模型与历史成绩) | 91.12% | 双分支模型 |
+[公开榜与私榜](reports/kaggle.json)得分相同，比[旧版双分支模型](TRAINING.md#原双分支模型与历史成绩)提高 **4.05 个百分点**。这次提交在比赛结束后完成，没有正式排名。
 
-比赛已于 2014 年结束。本次提交的公开榜与私榜分数均为 `0.95170`，没有正式排名。[最终榜单](https://www.kaggle.com/competitions/cifar-10/leaderboard)中有一支队伍的分数更高，这个比较仅供参考。
+### 哪些类别最容易混淆？
 
-## 离线核验
+![268 次误判中，猫被判成狗 37 次，狗被判成猫 34 次，其余 197 次](docs/errors.svg)
 
-在仓库根目录执行第一条命令即可核对已评分的预测文件。后两条命令适用于你自己导出的 CSV。只需 Python 标准库，无需图片、显卡或 PyTorch。
+**一格代表一次误判，箭头从真实类别指向预测类别。** 验证集的 5,000 张图中有 4,732 张分类正确。余下 268 张里，猫和狗互相混淆了 **71 次，占全部错误的 26.5%**。
 
-```bash
-# 核对归档文件与 Kaggle 评分记录
-python verify_submission.py
+<details>
+<summary><strong>查看训练曲线、混淆矩阵和推理对照</strong></summary>
 
-# 只检查格式、连续编号和十类标签
-python verify_submission.py runs/cifar10_ensemble.csv
+![训练曲线与验证集混淆矩阵](reports/validation.png)
 
-# 额外要求文件与已评分版本逐字节一致
-python verify_submission.py runs/cifar10_ensemble.csv --match-scored
-```
+赛后提交的两个模型使用全部 50,000 张训练图片，准确率为 **95.17%**。上图来自单独的验证实验，准确率为 **94.64%**。左图从第 5 轮开始。右图每行表示真实类别，每列表示预测类别。[混淆矩阵数据](reports/validation.json) · [逐轮指标](reports/history.csv)
 
-[校验脚本](verify_submission.py)会检查从 1 到 300,000 的图像编号。格式检查允许预测值不同。严格模式对比 SHA-256，换行符变化也会导致校验失败。
-
-## 哪些图片容易分错
-
-![训练曲线及验证集混淆矩阵。5000 张图中 4732 张分类正确，猫与狗最容易混淆](reports/validation.png)
-
-在 5,000 张验证图像的 268 个误判中，**37 张猫被判成狗，34 张狗被判成猫**，两者合计占全部错误的 26.5%。矩阵每行表示真实类别，每列表示预测类别，左图从第 5 轮开始。[完整混淆矩阵](reports/validation.json) · [逐轮指标](reports/history.csv)
-
-## 训练和预测带来了多少变化
-
-训练集每个类别随机留出 500 张，其余共 45,000 张参与训练。划分种子固定为 2026，训练种子独立设置。所有模型训练 40 轮，每一行都使用按水平翻转验证准确率选出的同一组权重进行三种推理。表中数字是验证集准确率。
+[CompactNet](fast_model.py) 每个模型有 326.5 万个参数，两组增强模型分别用种子 42 和 73 训练。训练集每个类别随机留出 500 张，其余共 45,000 张参与训练。划分种子固定为 2026，训练种子独立设置。所有模型训练 40 轮，每一行都使用按水平翻转验证准确率选出的同一组权重进行三种推理。表中数字是验证集准确率。
 
 | 训练配置 | 最佳轮次 | 原图 | 原图与翻转 | 再加平移 |
 | --- | ---: | ---: | ---: | ---: |
@@ -54,7 +38,33 @@ python verify_submission.py runs/cifar10_ensemble.csv --match-scored
 
 选轮次和比较推理方式使用了同一份验证集。分数只用于比较本仓库配置，无法据此推算 Kaggle 排名。原双分支模型使用不同的划分，没有参与本表对照。
 
-## 复现实验
+</details>
+
+### 核验与复现
+
+在仓库根目录运行[离线校验](verify_submission.py)，检查已评分的 30 万条预测。只需 Python 标准库。
+
+```bash
+python verify_submission.py
+```
+
+<details>
+<summary><strong>检查自己的预测文件</strong></summary>
+
+```bash
+# 只检查格式、连续编号和十类标签
+python verify_submission.py runs/cifar10_ensemble.csv
+
+# 额外要求文件与已评分版本逐字节一致
+python verify_submission.py runs/cifar10_ensemble.csv --match-scored
+```
+
+[校验脚本](verify_submission.py)会检查从 1 到 300,000 的图像编号。格式检查允许预测值不同。严格模式对比 SHA-256，换行符变化也会导致校验失败。
+
+</details>
+
+<details>
+<summary><strong>复现分层验证或用全部图片训练</strong></summary>
 
 在装好匹配版本的 PyTorch 和 Torchvision 后，按[数据准备说明](TRAINING.md#复现验证)放置 CIFAR-10 二进制批次或 Kaggle PNG。下列命令用其中 45,000 张训练、5,000 张验证。
 
@@ -66,6 +76,11 @@ python predict.py --data data --validate --tta shift --checkpoints runs/enhanced
 ```
 
 要生成 Kaggle 测试集的 30 万条预测，请[用全部 50,000 张图片重新训练并导出](TRAINING.md#用-50000-张图重训并导出)。验证命令会拒绝使用全量训练权重。仓库不含训练图片和模型权重。
+
+
+[最终榜单](https://www.kaggle.com/competitions/cifar-10/leaderboard)仅供历史对照。
+
+</details>
 
 ---
 
